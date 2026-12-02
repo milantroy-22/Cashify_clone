@@ -1,0 +1,88 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Model {
+  id       String         @id @default(cuid())
+  name     String
+  brand    String
+  variants ModelVariant[]
+
+  @@unique([brand, name])
+}
+
+model ModelVariant {
+  id             String          @id @default(cuid())
+  modelId        String
+  storage        String
+  color          String
+  model          Model           @relation(fields: [modelId], references: [id], onDelete: Restrict)
+  inventoryItems InventoryItem[]
+
+  @@unique([modelId, storage, color])
+  @@index([modelId])
+}
+
+model InventoryItem {
+  id              String       @id @default(cuid())
+  imei            String       @unique @db.VarChar(15)
+  imageUrl        String
+  modelVariantId  String
+  conditionGrade  String
+  warrantyStatus  String
+  salePrice       Decimal      @db.Decimal(10, 2)
+  currency        String       @default("INR")
+  specifications  Json
+  conditionReport Json
+  status          String       @default("AVAILABLE")
+  modelVariant    ModelVariant @relation(fields: [modelVariantId], references: [id], onDelete: Restrict)
+
+  @@index([modelVariantId, status])
+}
+
+model ProductListing {
+  id             String             @id @default(cuid())
+  slug           String             @unique
+  name           String
+  category       String
+  imageUrl       String
+  description    String
+  storage        String
+  referencePrice Decimal            @db.Decimal(10, 2)
+  listedPrice    Decimal            @db.Decimal(10, 2)
+  assessments    ProductAssessment[]
+  enquiries      ProductEnquiry[]
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+}
+
+model ProductAssessment {
+  id              String         @id @default(cuid())
+  productListingId String
+  ageYears        Int
+  conditionGrade String
+  complaints     Json
+  referencePrice Decimal        @db.Decimal(10, 2)
+  isCurrent      Boolean        @default(true)
+  source          String         @default("INSPECTION")
+  inspectedAt     DateTime       @default(now())
+  productListing ProductListing @relation(fields: [productListingId], references: [id], onDelete: Cascade)
+
+  @@index([productListingId, isCurrent, inspectedAt])
+}
+
+model ProductEnquiry {
+  id              String         @id @default(cuid())
+  productListingId String
+  name            String
+  phone           String         @db.VarChar(10)
+  createdAt       DateTime       @default(now())
+  productListing ProductListing @relation(fields: [productListingId], references: [id], onDelete: Restrict)
+
+  @@index([productListingId, createdAt])
+}
